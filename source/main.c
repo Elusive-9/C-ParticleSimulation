@@ -4,7 +4,28 @@ int is_running = FALSE;
 Uint64 last_frametime;
 SDL_Window *window = NULL;
 SDL_Renderer *renderer = NULL;
-vector particles;
+ParticleSystem particles;
+
+ParticleSystem particles_create(void) {
+    ParticleSystem p = {0};
+
+    p.position_x = vector_create(sizeof(float));
+    p.position_y = vector_create(sizeof(float));
+    p.velocity_x = vector_create(sizeof(float));
+    p.velocity_y = vector_create(sizeof(float));
+    p.mass       = vector_create(sizeof(float));
+
+    return p;
+}
+
+void particles_push(ParticleSystem *p, float position_x, float position_y, float velocity_x, float velocity_y, float mass) {
+    vector_push(&p->position_x, &position_x);
+    vector_push(&p->position_y, &position_y);
+    vector_push(&p->velocity_x, &velocity_x);
+    vector_push(&p->velocity_y, &velocity_y);
+    vector_push(&p->mass, &mass);
+    p->size++;
+}
 
 int initialize_window(void) {
     if (!SDL_Init(SDL_INIT_VIDEO)) {
@@ -31,18 +52,18 @@ int initialize_window(void) {
 }
 
 void setup(void) {
-    particles = vector_create(sizeof(particle));
+    particles = particles_create();
 
-    for (int i = 0; i <= MAX_ENTITIES; ++i) {
-        particle p;
+    for (int i = 0; i < MAX_ENTITIES; ++i) {
+        float pos_x = rand() % WINDOW_WIDTH;
+        float pos_y = rand() % WINDOW_HEIGHT;
 
-        p.position.x = rand() % WINDOW_WIDTH;
-        p.position.y = rand() % WINDOW_HEIGHT;
-        p.velocity.x = 0;
-        p.velocity.y = 0;
-        p.mass = rand() % (MINIMUM_MASS * 3) + MINIMUM_MASS;
+        float vel_x = 0.0f;
+        float vel_y = 0.0f;
 
-        vector_push(&particles, &p);
+        float mass = rand() % (MINIMUM_MASS * 3) + MINIMUM_MASS;
+
+        particles_push(&particles, pos_x, pos_y, vel_x, vel_y, mass);
     }
 }
 
@@ -75,68 +96,74 @@ void update(void) {
     
     float mouseX, mouseY;
     SDL_GetMouseState(&mouseX, &mouseY);
-    for (int i = 0; i < particles.size; i++)
-    {
-        particle *p = (particle *)vector_at(&particles, i);
-        
-        vec2 force = {
-            mouseX - p->position.x,
-            mouseY - p->position.y
-        };
+    
+    float *px = particles.position_x.data;
+    float *py = particles.position_y.data;
+    float *vx = particles.velocity_x.data;
+    float *vy = particles.velocity_y.data;
+    float *mass = particles.mass.data;
 
-        float length = sqrtf(force.x * force.x + force.y * force.y);
+    for (size_t i = 0; i < particles.size; ++i) {
+        float dx = mouseX - px[i];
+        float dy = mouseY - py[i];
 
-        if (length > 0.0f)
-        {
-            force.x /= length;
-            force.y /= length;
+        float length = sqrtf(dx * dx + dy * dy);
+
+        if (length > 0.0f) {
+            dx /= length;
+            dy /= length;
         }
 
         if (DISTANCE_FROM_CENTER_ENABLED) {
-            if (length < p->mass / 4.0f) {
-                force.x = -force.x;
-                force.y = -force.y;
+            if (length < mass[i] / 4.0f) {
+                dx = -dx;
+                dy = -dy;
             }
         }
-        
-        force.x *= p->mass * p->mass * 0.01f;
-        force.y *= p->mass * p->mass * 0.01f;
 
-        p->velocity.x += force.x * delta_time;
-        p->velocity.y += force.y * delta_time;
+        float force = mass[i] * mass[i] * 0.01f;
 
-        p->position.x += p->velocity.x * delta_time;
-        p->position.y += p->velocity.y * delta_time;
+        dx *= force;
+        dy *= force;
+
+        vx[i] += dx * delta_time;
+        vy[i] += dy * delta_time;
+
+        px[i] += vx[i] * delta_time;
+        py[i] += vy[i] * delta_time;
 
         if (FRICTION_ENABLED) {
-            p->velocity.x *= 0.95f;
-            p->velocity.y *= 0.95f;
+            vx[i] *= 0.95f;
+            vy[i] *= 0.95f;
         }
 
-        p->position.x = SDL_clamp(p->position.x, 0.0f, WINDOW_WIDTH);
-        p->position.y = SDL_clamp(p->position.y, 0.0f, WINDOW_HEIGHT);
+        px[i] = SDL_clamp(px[i], 0.0f, (float)WINDOW_WIDTH);
+        py[i] = SDL_clamp(py[i], 0.0f, (float)WINDOW_HEIGHT);
     }
 }
 
 void drawParticles() {
-    for (int i = 0; i < particles.size; i++)
+    for (size_t i = 0; i < particles.size; ++i)
     {
-        particle *p = (particle *)vector_at(&particles, i);
+        float *position_x = vector_at(&particles.position_x, i);
+        float *position_y = vector_at(&particles.position_y, i);
+        float *mass       = vector_at(&particles.mass, i);
 
         Uint8 R = 0, G = 0, B = 0;
-        if (p->mass <= MINIMUM_MASS + MINIMUM_MASS / 2) {
-            B = 255 % (int)p->mass;
-        } else if (p->mass <= MINIMUM_MASS * 2) {
-            G = 255 % (int)p->mass;
+
+        if (*mass <= MINIMUM_MASS + MINIMUM_MASS / 2) {
+            B = 255 % (int)*mass;
+        } else if (*mass <= MINIMUM_MASS * 2) {
+            G = 255 % (int)*mass;
         } else {
-            R = 255 % (int)p->mass;
+            R = 255 % (int)*mass;
         }
-        
-        SDL_SetRenderDrawColor(renderer, R, G, B, (Uint8)p->mass);
+
+        SDL_SetRenderDrawColor(renderer, R, G, B, (Uint8)*mass);
 
         SDL_FRect rect = {
-            p->position.x - PARTICLE_SIZE * 0.5f,
-            p->position.y - PARTICLE_SIZE * 0.5f,
+            *position_x - PARTICLE_SIZE * 0.5f,
+            *position_y - PARTICLE_SIZE * 0.5f,
             PARTICLE_SIZE,
             PARTICLE_SIZE
         };

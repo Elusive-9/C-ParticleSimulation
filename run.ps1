@@ -1,0 +1,1 @@
+gcc -Wall -O3 -std=c17  source/main.c source/vector.c -I header -I SDL/include -L SDL/lib -lSDL3 -o bin/graphics.exe
