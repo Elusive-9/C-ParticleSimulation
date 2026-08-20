@@ -27,6 +27,15 @@ void particles_push(ParticleSystem *p, float position_x, float position_y, float
     p->size++;
 }
 
+void particles_destroy(ParticleSystem *p)
+{
+    vector_destroy(&p->position_x, NULL);
+    vector_destroy(&p->position_y, NULL);
+    vector_destroy(&p->velocity_x, NULL);
+    vector_destroy(&p->velocity_y, NULL);
+    vector_destroy(&p->mass, NULL);
+}
+
 int initialize_window(void) {
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         fprintf(stderr, "%s\n", SDL_GetError());
@@ -198,6 +207,7 @@ int main(void) {
         draw();
     }
 
+    particles_destroy(&particles);
     destroy_window();
     return 0;
 }
