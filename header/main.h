@@ -13,9 +13,9 @@
 
 #define WINDOW_WIDTH 1920
 #define WINDOW_HEIGHT 1080
-#define FPS 144
+#define FPS 60
 #define FRAMETIME (1000 / FPS)
-#define MAX_ENTITIES 250000
+#define MAX_ENTITIES 100000
 #define PARTICLE_SIZE 2
 
 #define MINIMUM_MASS 800

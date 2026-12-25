@@ -63,6 +63,12 @@ int initialize_window(void) {
 void setup(void) {
     particles = particles_create();
 
+    vector_reserve(&particles.position_x, MAX_ENTITIES);
+    vector_reserve(&particles.position_y, MAX_ENTITIES);
+    vector_reserve(&particles.velocity_x, MAX_ENTITIES);
+    vector_reserve(&particles.velocity_y, MAX_ENTITIES);
+    vector_reserve(&particles.mass, MAX_ENTITIES);
+
     for (int i = 0; i < MAX_ENTITIES; ++i) {
         float pos_x = rand() % WINDOW_WIDTH;
         float pos_y = rand() % WINDOW_HEIGHT;
@@ -93,23 +99,19 @@ void process_input(void) {
 }
 
 void update(void) {
-    Uint32 wait_time = FRAMETIME - (SDL_GetTicks() - last_frametime);
-
-    if (wait_time > 0 && wait_time <= FRAMETIME) {
-        SDL_Delay(wait_time);
-    }
-
-    float delta_time = (SDL_GetTicks() - last_frametime) / 1000.0f;
+    Uint64 current_time = SDL_GetPerformanceCounter();
+    
+    float delta_time = (float)(current_time - last_frametime) / (float)SDL_GetPerformanceFrequency();
+    last_frametime = current_time;
     //printf("%f\n", 1.0f / delta_time);
-    last_frametime = SDL_GetTicks();
     
     float mouseX, mouseY;
     SDL_GetMouseState(&mouseX, &mouseY);
     
-    float *px = particles.position_x.data;
-    float *py = particles.position_y.data;
-    float *vx = particles.velocity_x.data;
-    float *vy = particles.velocity_y.data;
+    float *px   = particles.position_x.data;
+    float *py   = particles.position_y.data;
+    float *vx   = particles.velocity_x.data;
+    float *vy   = particles.velocity_y.data;
     float *mass = particles.mass.data;
 
     for (size_t i = 0; i < particles.size; ++i) {
@@ -142,8 +144,9 @@ void update(void) {
         py[i] += vy[i] * delta_time;
 
         if (FRICTION_ENABLED) {
-            vx[i] *= 0.95f;
-            vy[i] *= 0.95f;
+            float damping = powf(0.95f, delta_time * 60.0f);
+            vx[i] *= damping;
+            vy[i] *= damping;
         }
 
         px[i] = SDL_clamp(px[i], 0.0f, (float)WINDOW_WIDTH);
@@ -154,25 +157,25 @@ void update(void) {
 void drawParticles() {
     for (size_t i = 0; i < particles.size; ++i)
     {
-        float *position_x = vector_at(&particles.position_x, i);
-        float *position_y = vector_at(&particles.position_y, i);
-        float *mass       = vector_at(&particles.mass, i);
+        float *px   = particles.position_x.data;
+        float *py   = particles.position_y.data;
+        float *mass = particles.mass.data;
 
         Uint8 R = 0, G = 0, B = 0;
 
-        if (*mass <= MINIMUM_MASS + MINIMUM_MASS / 2) {
-            B = 255 % (int)*mass;
-        } else if (*mass <= MINIMUM_MASS * 2) {
-            G = 255 % (int)*mass;
+        if (mass[i] <= MINIMUM_MASS * 1.5f) {
+            B = 255;
+        } else if (mass[i] <= MINIMUM_MASS * 2.0f) {
+            G = 255;
         } else {
-            R = 255 % (int)*mass;
+            R = 255;
         }
 
         SDL_SetRenderDrawColor(renderer, R, G, B, (Uint8)*mass);
 
         SDL_FRect rect = {
-            *position_x - PARTICLE_SIZE * 0.5f,
-            *position_y - PARTICLE_SIZE * 0.5f,
+            px[i] - PARTICLE_SIZE * 0.5f,
+            py[i] - PARTICLE_SIZE * 0.5f,
             PARTICLE_SIZE,
             PARTICLE_SIZE
         };
@@ -197,10 +200,18 @@ void destroy_window() {
 }
 
 int main(void) {
-    is_running = initialize_window();
     srand((unsigned int)time(NULL));
 
+    is_running = initialize_window();
+
+    if (!is_running) {
+        return EXIT_FAILURE;
+    }
+
     setup();
+
+    last_frametime = SDL_GetPerformanceCounter();
+
     while (is_running) {
         process_input();
         update();
@@ -209,5 +220,6 @@ int main(void) {
 
     particles_destroy(&particles);
     destroy_window();
-    return 0;
+
+    return EXIT_SUCCESS;
 }

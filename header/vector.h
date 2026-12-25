@@ -36,6 +36,8 @@ void vector_pop_swap_at(vector *vec, size_t index);
 void vector_clear(vector *vec, destructor_fn destructor);
 // causes shrinking of the vector in order to free memory
 void vector_maintenance(vector *vec);
+// reserve memory for N-capacity
+int vector_reserve(vector *vec, size_t capacity);
 // frees the memory occupied by the vector
 void vector_destroy(vector *vec, destructor_fn destructor);
 

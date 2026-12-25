@@ -155,6 +155,23 @@ void vector_maintenance(vector *vec) {
     }
 }
 
+int vector_reserve(vector *vec, size_t capacity) {
+    if (!vector_is_valid(vec)) return 0;
+    if (capacity <= vec->capacity) return 1;
+
+    if (capacity > SIZE_MAX / vec->elementSize)
+        return 0;
+
+    void *data = realloc(vec->data, capacity * vec->elementSize);
+
+    if (!data) return 0;
+
+    vec->data = data;
+    vec->capacity = capacity;
+
+    return 1;
+}
+
 void vector_destroy(vector *vec, destructor_fn destructor) {
     if (!vec) return;
 
